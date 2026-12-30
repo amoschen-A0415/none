@@ -1,1 +1,541 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>大易 4 碼查詢與常錯字筆記</title>
+  <style>
+    :root {
+      --bg: #f6f7f9;
+      --card: #ffffff;
+      --text: #1f2328;
+      --muted: #57606a;
+      --border: #d0d7de;
+      --accent: #0969da;
+      --accent-soft: #ddf4ff;
+      --warn-bg: #fff8c5;
+      --warn-border: #d4a72c;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans TC", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .wrap {
+      max-width: 920px;
+      margin: 28px auto;
+      padding: 0 16px 48px;
+    }
+    h1 { font-size: 1.4rem; margin: 0 0 6px; }
+    .sub { color: var(--muted); font-size: 0.92rem; margin: 0 0 20px; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px 18px;
+      margin-bottom: 16px;
+    }
+    .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+    input[type="text"] {
+      font-size: 1.15rem;
+      padding: 8px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      width: 140px;
+    }
+    button, .btn {
+      font-size: 0.92rem;
+      padding: 8px 13px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--text);
+      cursor: pointer;
+    }
+    button.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+    button.active {
+      background: var(--warn-bg);
+      border-color: var(--warn-border);
+    }
+    .result-box {
+      margin-top: 14px;
+      display: flex;
+      gap: 18px;
+      flex-wrap: wrap;
+      align-items: flex-start;
+    }
+    .char-badge {
+      width: 72px;
+      height: 72px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      display: grid;
+      place-items: center;
+      font-size: 2.3rem;
+      background: #fafbfc;
+    }
+    .codes { display: flex; gap: 8px; flex-wrap: wrap; margin: 4px 0 8px; }
+    .code-chip {
+      border: 1px solid var(--accent);
+      background: var(--accent-soft);
+      color: var(--accent);
+      border-radius: 6px;
+      padding: 3px 9px;
+      font-weight: 600;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    .note-input {
+      width: min(420px, 100%);
+      font-size: 0.95rem !important;
+    }
+    .warn-banner {
+      margin-top: 10px;
+      padding: 8px 12px;
+      border-radius: 8px;
+      background: var(--warn-bg);
+      border: 1px solid var(--warn-border);
+      font-size: 0.92rem;
+      display: none;
+    }
+    /* 虛擬鍵盤 */
+    .kb { display: grid; gap: 6px; user-select: none; }
+    .kb-row { display: grid; gap: 6px; }
+    .kb-row.r1 { grid-template-columns: repeat(10, 1fr); }
+    .kb-row.r2 { grid-template-columns: repeat(9, 1fr); padding: 0 4%; }
+    .kb-row.r3 { grid-template-columns: repeat(7, 1fr); padding: 0 12%; }
+    .key {
+      position: relative;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 8px 6px;
+      text-align: center;
+      background: #fff;
+      min-height: 54px;
+    }
+    .key .k-char { font-weight: 700; font-size: 1rem; }
+    .key .k-sub { font-size: 0.72rem; color: var(--muted); }
+    .key.hit {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+    }
+    .key .order {
+      position: absolute;
+      top: 4px;
+      right: 5px;
+      background: var(--accent);
+      color: #fff;
+      font-size: 0.7rem;
+      line-height: 1;
+      padding: 2px 5px;
+      border-radius: 999px;
+    }
+    /* 常錯字清單 */
+    table { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
+    th, td { border-bottom: 1px solid var(--border); padding: 8px 6px; text-align: left; }
+    .muted { color: var(--muted); font-size: 0.85rem; }
+    .status { font-size: 0.85rem; color: var(--muted); margin-left: auto; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>大易 4 碼查詢與常錯字筆記</h1>
+    <p class="sub">輸入單字查按鍵、手動標記常錯字與備註；支援匯入官網碼表與匯出／匯入常錯字 JSON。</p>
 
+    <div class="card">
+      <div class="row">
+        <input id="charInput" type="text" maxlength="4" placeholder="輸入單字" aria-label="輸入單字" />
+        <button id="lookupBtn" class="primary">查詢</button>
+        <button id="toggleMistakeBtn">標記為常錯字</button>
+        <label class="btn">
+          匯入官網碼表
+          <input id="tableFileInput" type="file" accept=".json,.txt,.csv" hidden />
+        </label>
+        <span id="statusText" class="status"></span>
+      </div>
+
+      <div id="warnBanner" class="warn-banner"></div>
+
+      <div class="result-box">
+        <div id="charBadge" class="char-badge">？</div>
+        <div style="flex:1; min-width:240px;">
+          <div class="muted">大易碼（最多 4 碼，支援多組以空白或逗號分隔）</div>
+          <div id="codesBox" class="codes"></div>
+          <div class="row">
+            <input id="noteInput" class="note-input" type="text" placeholder="常錯備註（例如：不是拆門，尾碼看左邊）" />
+            <button id="saveNoteBtn">存備註</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="muted" style="margin-bottom:8px;">虛擬鍵盤（數字代表碼序；同一鍵多碼會一起標出）</div>
+      <div id="keyboard" class="kb"></div>
+    </div>
+
+    <div class="card">
+      <div class="row" style="margin-bottom:10px;">
+        <strong>常錯字清單</strong>
+        <button id="exportBtn">匯出 JSON</button>
+        <label class="btn">
+          匯入 JSON
+          <input id="importJsonInput" type="file" accept=".json,application/json" hidden />
+        </label>
+        <button id="clearAllBtn">清空清單</button>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th style="width:70px;">字</th>
+            <th style="width:140px;">大易碼</th>
+            <th>備註</th>
+            <th style="width:130px;">操作</th>
+          </tr>
+        </thead>
+        <tbody id="mistakesBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_MISTAKES = "dayi_mistakes_v1";
+    const STORAGE_TABLE = "dayi_table_v1";
+
+    // 內建少量示範碼表（方便立刻測試，匯入官網碼表後會覆蓋）
+    const DEFAULT_TABLE = {
+      "大": "V",
+      "易": "OA",
+      "輸": "8Y",
+      "入": "O",
+      "法": "EF",
+      "碼": "MT",
+      "錯": "CF",
+      "字": "B"
+    };
+
+    const KB_ROWS = [
+      { cls: "r1", keys: ["Q","W","E","R","T","Y","U","I","O","P"] },
+      { cls: "r2", keys: ["A","S","D","F","G","H","J","K","L"] },
+      { cls: "r3", keys: ["Z","X","C","V","B","N","M"] }
+    ];
+
+    let table = loadJson(STORAGE_TABLE, DEFAULT_TABLE);
+    let mistakes = loadJson(STORAGE_MISTAKES, {}); // { [char]: { code: string, note: string, updatedAt: number } }
+    let currentChar = "";
+
+    function loadJson(key, fallback) {
+      try {
+        const raw = localStorage.getItem(key);
+        return raw ? JSON.parse(raw) : structuredClone(fallback);
+      } catch {
+        return structuredClone(fallback);
+      }
+    }
+
+    function saveMistakes() {
+      localStorage.setItem(STORAGE_MISTAKES, JSON.stringify(mistakes));
+    }
+
+    function buildKeyboard() {
+      const kb = document.getElementById("keyboard");
+      kb.innerHTML = "";
+      KB_ROWS.forEach(row => {
+        const div = document.createElement("div");
+        div.className = `kb-row ${row.cls}`;
+        row.keys.forEach(k => {
+          const keyEl = document.createElement("div");
+          keyEl.className = "key";
+          keyEl.dataset.key = k;
+          keyEl.innerHTML = `<div class="k-char">${k}</div><div class="k-sub">大易</div>`;
+          div.appendChild(keyEl);
+        });
+        kb.appendChild(div);
+      });
+    }
+
+    function normalizeCodes(rawCode) {
+      if (!rawCode) return [];
+      return String(rawCode)
+        .toUpperCase()
+        .split(/[\s,;/|]+/)
+        .map(s => s.trim().slice(0, 4))
+        .filter(Boolean);
+    }
+
+    function highlightKeyboard(codes) {
+      document.querySelectorAll(".key").forEach(el => {
+        el.classList.remove("hit");
+        el.querySelector(".order")?.remove();
+      });
+
+      const primary = codes[0] || "";
+      const map = new Map(); // key -> orders[]
+      [...primary].forEach((ch, idx) => {
+        if (!map.has(ch)) map.set(ch, []);
+        map.get(ch).push(idx + 1);
+      });
+
+      map.forEach((orders, ch) => {
+        const el = document.querySelector(`.key[data-key="${CSS.escape(ch)}"]`);
+        if (!el) return;
+        el.classList.add("hit");
+        const badge = document.createElement("span");
+        badge.className = "order";
+        badge.textContent = orders.join(",");
+        el.appendChild(badge);
+      });
+    }
+
+    function lookup(rawInput) {
+      const text = (rawInput || "").trim();
+      const ch = [...text][0] || "";
+      currentChar = ch;
+
+      const badge = document.getElementById("charBadge");
+      const codesBox = document.getElementById("codesBox");
+      const warnBanner = document.getElementById("warnBanner");
+      const noteInput = document.getElementById("noteInput");
+      const toggleBtn = document.getElementById("toggleMistakeBtn");
+
+      if (!ch) {
+        badge.textContent = "？";
+        codesBox.innerHTML = `<span class="muted">請輸入單字</span>`;
+        highlightKeyboard([]);
+        warnBanner.style.display = "none";
+        noteInput.value = "";
+        toggleBtn.classList.remove("active");
+        toggleBtn.textContent = "標記為常錯字";
+        return;
+      }
+
+      badge.textContent = ch;
+      const rawCode = table[ch] || "";
+      const codes = normalizeCodes(rawCode);
+
+      if (codes.length) {
+        codesBox.innerHTML = codes.map(c => `<span class="code-chip">${c}</span>`).join("");
+      } else {
+        codesBox.innerHTML = `<span class="muted">碼表中查無此字（可先匯入官網碼表）</span>`;
+      }
+      highlightKeyboard(codes);
+
+      const m = mistakes[ch];
+      if (m) {
+        toggleBtn.classList.add("active");
+        toggleBtn.textContent = "已標記常錯（取消）";
+        noteInput.value = m.note || "";
+        warnBanner.style.display = "block";
+        warnBanner.textContent = m.note
+          ? `常錯提醒：${m.note}`
+          : "常錯提醒：你曾把這個字標記為常錯字。";
+      } else {
+        toggleBtn.classList.remove("active");
+        toggleBtn.textContent = "標記為常錯字";
+        noteInput.value = "";
+        warnBanner.style.display = "none";
+      }
+    }
+
+    function renderMistakes() {
+      const tbody = document.getElementById("mistakesBody");
+      const entries = Object.entries(mistakes).sort((a, b) => (b[1].updatedAt || 0) - (a[1].updatedAt || 0));
+
+      if (!entries.length) {
+        tbody.innerHTML = `<tr><td colspan="4" class="muted">目前沒有常錯字紀錄。</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = entries.map(([ch, item]) => `
+        <tr>
+          <td style="font-size:1.25rem; font-weight:700;">${escapeHtml(ch)}</td>
+          <td><code>${escapeHtml(item.code || table[ch] || "-")}</code></td>
+          <td>${escapeHtml(item.note || "")}</td>
+          <td>
+            <button data-act="view" data-ch="${escapeAttr(ch)}">查看</button>
+            <button data-act="del" data-ch="${escapeAttr(ch)}">移除</button>
+          </td>
+        </tr>
+      `).join("");
+    }
+
+    function parseTableText(text) {
+      const trimmed = text.trim();
+      if (trimmed.startsWith("{")) {
+        const obj = JSON.parse(trimmed);
+        const out = {};
+        for (const [k, v] of Object.entries(obj)) {
+          const ch = [...String(k)][0];
+          if (ch && v) out[ch] = String(v);
+        }
+        return out;
+      }
+      const out = {};
+      trimmed.split(/\r?\n/).forEach(line => {
+        const l = line.trim();
+        if (!l || l.startsWith("#")) return;
+        const parts = l.split(/[\t, ]+/);
+        if (parts.length >= 2) {
+          const ch = [...parts[0]][0];
+          if (ch) out[ch] = parts[1];
+        }
+      });
+      return out;
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, m => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m]));
+    }
+    function escapeAttr(s) {
+      return escapeHtml(s);
+    }
+
+    function updateStatus() {
+      const count = Object.keys(table).length;
+      const mCount = Object.keys(mistakes).length;
+      document.getElementById("statusText").textContent = `碼表：${count} 字｜常錯：${mCount} 字`;
+    }
+
+    // 事件綁定
+    document.getElementById("lookupBtn").addEventListener("click", () => {
+      lookup(document.getElementById("charInput").value);
+    });
+    document.getElementById("charInput").addEventListener("keydown", e => {
+      if (e.key === "Enter") lookup(e.target.value);
+    });
+
+    document.getElementById("toggleMistakeBtn").addEventListener("click", () => {
+      if (!currentChar) return;
+      if (mistakes[currentChar]) {
+        delete mistakes[currentChar];
+      } else {
+        mistakes[currentChar] = {
+          code: table[currentChar] || "",
+          note: document.getElementById("noteInput").value.trim(),
+          updatedAt: Date.now()
+        };
+      }
+      saveMistakes();
+      renderMistakes();
+      updateStatus();
+      lookup(currentChar);
+    });
+
+    document.getElementById("saveNoteBtn").addEventListener("click", () => {
+      if (!currentChar) return;
+      const note = document.getElementById("noteInput").value.trim();
+      mistakes[currentChar] = {
+        code: table[currentChar] || mistakes[currentChar]?.code || "",
+        note,
+        updatedAt: Date.now()
+      };
+      saveMistakes();
+      renderMistakes();
+      updateStatus();
+      lookup(currentChar);
+    });
+
+    document.getElementById("mistakesBody").addEventListener("click", e => {
+      const btn = e.target.closest("button");
+      if (!btn) return;
+      const ch = btn.dataset.ch;
+      if (btn.dataset.act === "view") {
+        document.getElementById("charInput").value = ch;
+        lookup(ch);
+      } else if (btn.dataset.act === "del") {
+        delete mistakes[ch];
+        saveMistakes();
+        renderMistakes();
+        updateStatus();
+        if (currentChar === ch) lookup(ch);
+      }
+    });
+
+    // 匯出常錯字 JSON
+    document.getElementById("exportBtn").addEventListener("click", () => {
+      const payload = {
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        mistakes
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "dayi-mistakes.json";
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    // 匯入常錯字 JSON（合併更新）
+    document.getElementById("importJsonInput").addEventListener("change", async e => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      try {
+        const data = JSON.parse(await file.text());
+        const incoming = data.mistakes && typeof data.mistakes === "object" ? data.mistakes : data;
+        for (const [ch, val] of Object.entries(incoming)) {
+          const c = [...String(ch)][0];
+          if (!c || !val || typeof val !== "object") continue;
+          mistakes[c] = {
+            code: String(val.code || table[c] || ""),
+            note: String(val.note || ""),
+            updatedAt: Number(val.updatedAt) || Date.now()
+          };
+        }
+        saveMistakes();
+        renderMistakes();
+        updateStatus();
+        if (currentChar) lookup(currentChar);
+        alert("常錯字 JSON 匯入完成。");
+      } catch {
+        alert("JSON 格式不正確，匯入失敗。");
+      } finally {
+        e.target.value = "";
+      }
+    });
+
+    // 匯入官網碼表
+    document.getElementById("tableFileInput").addEventListener("change", async e => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      try {
+        const parsed = parseTableText(await file.text());
+        const count = Object.keys(parsed).length;
+        if (!count) throw new Error("empty");
+        table = parsed;
+        localStorage.setItem(STORAGE_TABLE, JSON.stringify(table));
+        updateStatus();
+        if (currentChar) lookup(currentChar);
+        alert(`已匯入 ${count} 個字的大易碼表。`);
+      } catch {
+        alert("碼表解析失敗，請確認檔案格式（JSON 物件或每行「字 碼」）。");
+      } finally {
+        e.target.value = "";
+      }
+    });
+
+    document.getElementById("clearAllBtn").addEventListener("click", () => {
+      if (!Object.keys(mistakes).length) return;
+      if (!confirm("確定要清空所有常錯字紀錄嗎？")) return;
+      mistakes = {};
+      saveMistakes();
+      renderMistakes();
+      updateStatus();
+      if (currentChar) lookup(currentChar);
+    });
+
+    // 初始化
+    buildKeyboard();
+    renderMistakes();
+    updateStatus();
+    lookup("易");
+  </script>
+</body>
+</html>
